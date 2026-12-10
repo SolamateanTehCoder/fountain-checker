@@ -1,0 +1,1893 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fountain Script Health Checker | Free In-Browser Screenplay Diagnostics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            ink: {
+              50: '#f8fafc',
+              100: '#f1f5f9',
+              200: '#e2e8f0',
+              300: '#cbd5e1',
+              400: '#94a3b8',
+              500: '#64748b',
+              600: '#475569',
+              700: '#334155',
+              800: '#1e293b',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbar and line highlight animations */
+    .code-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .code-scroll::-webkit-scrollbar-track {
+      background: #f8fafc;
+    }
+    .code-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .code-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @keyframes flashHighlight {
+      0% { background-color: rgba(99, 102, 241, 0.35); }
+      100% { background-color: rgba(99, 102, 241, 0.10); }
+    }
+    .line-flash {
+      animation: flashHighlight 1.6s ease-out forwards;
+    }
+    .ring-progress {
+      transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Notification Container (No alert() used anywhere) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Logo -->
+      <a href="#top" class="flex items-center gap-2.5 group">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm group-hover:bg-indigo-600 transition-colors">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="M9 15l2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <span class="font-bold text-slate-900 tracking-tight text-base block">FountainHealth</span>
+          <span class="text-[11px] font-medium text-slate-500 hidden sm:block">Script Diagnostics for Fountain 1.1</span>
+        </div>
+      </a>
+
+      <!-- Navigation Links -->
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+        <a href="#checker" class="hover:text-slate-900 transition-colors">Checker</a>
+        <a href="#how-it-works" class="hover:text-slate-900 transition-colors">How It Works</a>
+        <a href="#privacy" class="hover:text-slate-900 transition-colors">Privacy</a>
+      </nav>
+
+      <!-- Quick Action -->
+      <div class="flex items-center gap-2.5">
+        <button id="nav-sample-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 transition-colors cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          <span>Load Sample Script</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section id="checker" class="pt-12 pb-10 sm:pt-16 sm:pb-12 px-4 sm:px-6">
+      <div class="max-w-4xl mx-auto text-center">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 shadow-xs text-xs font-semibold text-slate-600 mb-5">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Fountain 1.1 Syntax &amp; Continuity Engine</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 mb-4 leading-tight">
+          Free Fountain Script Health Checker
+        </h1>
+        <p class="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
+          Inspect your <code class="font-mono text-sm bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded border border-slate-200">.fountain</code> screenplay for formatting errors, continuity inconsistencies, and pacing issues before sending it to producers, contests, or readers.
+        </p>
+      </div>
+
+      <!-- Input Card (Hidden when viewing report unless toggled) -->
+      <div id="input-section" class="max-w-4xl mx-auto mt-9">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <!-- Mode Tabs -->
+          <div class="flex border-b border-slate-200 bg-slate-50/70 px-3 pt-3 gap-2">
+            <button id="tab-upload-btn" type="button" class="px-4 py-2.5 text-sm font-semibold rounded-t-xl border-t border-l border-r border-slate-200 bg-white text-slate-900 -mb-px flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <span>Upload .fountain File</span>
+            </button>
+            <button id="tab-paste-btn" type="button" class="px-4 py-2.5 text-sm font-semibold rounded-t-xl border border-transparent text-slate-500 hover:text-slate-800 -mb-px flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 18 22 12 16 6"/>
+                <polyline points="8 6 2 12 8 18"/>
+              </svg>
+              <span>Paste Fountain Text</span>
+            </button>
+          </div>
+
+          <!-- Upload Tab Panel -->
+          <div id="panel-upload" class="p-6 sm:p-8">
+            <div id="dropzone" class="relative border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/60 hover:bg-indigo-50/30 rounded-xl p-8 sm:p-12 text-center transition-all cursor-pointer">
+              <input id="file-input" type="file" accept=".fountain,.spmd,.txt" class="hidden" />
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-indigo-600 mb-4">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="12" y1="18" x2="12" y2="12"/>
+                  <polyline points="9 15 12 12 15 15"/>
+                </svg>
+              </div>
+              <p class="text-base font-semibold text-slate-900 mb-1">
+                Drop your Fountain screenplay here
+              </p>
+              <p class="text-sm text-slate-500 mb-6">
+                Supports <span class="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded text-slate-700">.fountain</span>, <span class="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded text-slate-700">.spmd</span>, and <span class="font-mono text-xs bg-slate-200/70 px-1.5 py-0.5 rounded text-slate-700">.txt</span> files
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-3">
+                <button id="choose-file-btn" type="button" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer">
+                  Choose File
+                </button>
+                <button id="dropzone-sample-btn" type="button" class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-sm font-semibold shadow-xs transition-colors cursor-pointer">
+                  Try Sample Script
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Paste Tab Panel -->
+          <div id="panel-paste" class="p-6 sm:p-8 hidden">
+            <div class="flex items-center justify-between mb-2">
+              <label for="fountain-textarea" class="text-sm font-semibold text-slate-700">Raw Fountain Markup</label>
+              <button id="paste-sample-btn" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer">
+                Insert Sample Script
+              </button>
+            </div>
+            <textarea id="fountain-textarea" rows="12" spellcheck="false" placeholder="Title: MY SCREENPLAY&#10;Author: Jane Doe&#10;&#10;INT. COFFEE SHOP - DAY&#10;&#10;A quiet morning..." class="w-full rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 p-4 font-mono text-xs sm:text-sm text-slate-800 bg-slate-50/50 outline-none resize-y leading-relaxed"></textarea>
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <span id="paste-char-count" class="text-xs text-slate-500 font-medium">0 lines</span>
+              <div class="flex items-center gap-2.5">
+                <button id="clear-paste-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer">
+                  Clear
+                </button>
+                <button id="run-paste-btn" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-xs transition-colors flex items-center gap-2 cursor-pointer">
+                  <span>Run Health Check</span>
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                    <polyline points="12 5 19 12 12 19"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trust Strip -->
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs font-medium text-slate-600">
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>100% In-Browser</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>No Uploads</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Zero AI (Rule-Based Analysis)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Fountain 1.1 Syntax</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Report Dashboard (Shown after analysis) -->
+    <section id="report-section" class="hidden max-w-6xl mx-auto px-4 sm:px-6 pb-16">
+      <!-- Report Header Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 mb-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <!-- Script Title & Metadata -->
+          <div class="flex items-center gap-5">
+            <!-- Radial Health Score Ring -->
+            <div class="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="#e2e8f0" stroke-width="8"></circle>
+                <circle id="score-ring" cx="50" cy="50" r="42" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="263.89" class="ring-progress"></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="score-value" class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-none">0</span>
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-0.5">/ 100</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span id="score-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Production Ready
+                </span>
+                <span id="report-filename" class="text-xs font-mono text-slate-500">script.fountain</span>
+              </div>
+              <h2 id="report-title" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Untitled Screenplay</h2>
+              <p id="report-meta" class="text-sm text-slate-500 mt-0.5">Author not specified</p>
+            </div>
+          </div>
+
+          <!-- Report Action Buttons -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="export-md-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-sm font-semibold transition-colors cursor-pointer">
+              <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Export Report (.md)</span>
+            </button>
+            <button id="edit-rerun-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-sm font-semibold transition-colors cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+              </svg>
+              <span>Edit / Re-run</span>
+            </button>
+            <button id="check-another-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors cursor-pointer">
+              <span>Check Another Script</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary Metrics Bar -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100">
+          <!-- Est. Pages & Runtime -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-4">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Est. Pages &amp; Runtime</div>
+            <div class="flex items-baseline gap-2">
+              <span id="metric-pages" class="text-2xl font-bold text-slate-900">0</span>
+              <span class="text-xs text-slate-500 font-medium">pages (~<span id="metric-runtime">0</span> min)</span>
+            </div>
+            <div id="metric-words" class="text-xs text-slate-500 mt-1.5">0 total words</div>
+          </div>
+
+          <!-- Total Scenes + INT/EXT & DAY/NIGHT -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-4">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Scenes</span>
+              <span id="metric-scenes" class="text-lg font-bold text-slate-900">0</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden flex my-2" title="INT vs EXT">
+              <div id="bar-int" class="bg-indigo-500 h-full transition-all" style="width: 50%"></div>
+              <div id="bar-ext" class="bg-sky-400 h-full transition-all" style="width: 50%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] font-medium text-slate-600">
+              <span id="label-int-ext">INT 0 / EXT 0</span>
+              <span id="label-day-night">DAY 0 / NIGHT 0</span>
+            </div>
+          </div>
+
+          <!-- Action vs Dialogue Ratio -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-4">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Action vs. Dialogue</span>
+              <span id="metric-ratio" class="text-xs font-bold text-slate-700">50% / 50%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden flex my-2">
+              <div id="bar-action" class="bg-slate-700 h-full transition-all" style="width: 50%"></div>
+              <div id="bar-dialogue" class="bg-emerald-500 h-full transition-all" style="width: 50%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] font-medium text-slate-600">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-700"></span> Action</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Dialogue</span>
+            </div>
+          </div>
+
+          <!-- Speaking Characters & Locations -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-4">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Cast &amp; Locations</div>
+            <div class="flex items-baseline gap-4">
+              <div>
+                <span id="metric-characters" class="text-2xl font-bold text-slate-900">0</span>
+                <span class="text-xs text-slate-500 font-medium ml-1">characters</span>
+              </div>
+              <div>
+                <span id="metric-locations" class="text-2xl font-bold text-slate-900">0</span>
+                <span class="text-xs text-slate-500 font-medium ml-1">locations</span>
+              </div>
+            </div>
+            <div id="metric-issues-summary" class="text-xs text-slate-500 mt-1.5">0 issues detected</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dashboard Tabs -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between border-b border-slate-200 bg-slate-50/70 px-4 pt-3 gap-2">
+          <div class="flex items-center gap-1 sm:gap-2 overflow-x-auto">
+            <button data-report-tab="health" type="button" class="report-tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-t border-l border-r border-slate-200 bg-white text-slate-900 -mb-px flex items-center gap-2 whitespace-nowrap cursor-pointer">
+              <span>Health Report</span>
+              <span id="tab-badge-issues" class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">0</span>
+            </button>
+            <button data-report-tab="entities" type="button" class="report-tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border border-transparent text-slate-500 hover:text-slate-800 -mb-px flex items-center gap-2 whitespace-nowrap cursor-pointer">
+              <span>Characters &amp; Locations</span>
+            </button>
+            <button data-report-tab="inspector" type="button" class="report-tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border border-transparent text-slate-500 hover:text-slate-800 -mb-px flex items-center gap-2 whitespace-nowrap cursor-pointer">
+              <span>Script Inspector</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 1: Health Report -->
+        <div id="report-panel-health" class="p-5 sm:p-6">
+          <!-- Filters Bar -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 mb-5 border-b border-slate-100">
+            <!-- Severity Pills -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Severity:</span>
+              <button data-filter-sev="all" type="button" class="sev-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer">All (<span id="count-sev-all">0</span>)</button>
+              <button data-filter-sev="error" type="button" class="sev-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 cursor-pointer">Errors (<span id="count-sev-error">0</span>)</button>
+              <button data-filter-sev="warning" type="button" class="sev-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-amber-50 hover:text-amber-700 cursor-pointer">Warnings (<span id="count-sev-warning">0</span>)</button>
+              <button data-filter-sev="suggestion" type="button" class="sev-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer">Suggestions (<span id="count-sev-suggestion">0</span>)</button>
+            </div>
+
+            <!-- Category Pills -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Category:</span>
+              <button data-filter-cat="all" type="button" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer">All</button>
+              <button data-filter-cat="Formatting" type="button" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Formatting</button>
+              <button data-filter-cat="Continuity" type="button" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Continuity</button>
+              <button data-filter-cat="Pacing" type="button" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Pacing</button>
+            </div>
+          </div>
+
+          <!-- Issues List -->
+          <div id="issues-list" class="space-y-3.5"></div>
+        </div>
+
+        <!-- Tab 2: Characters & Locations -->
+        <div id="report-panel-entities" class="p-5 sm:p-6 hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Character Breakdown -->
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-slate-900">Character Breakdown</h3>
+                <span id="table-char-count" class="text-xs font-medium text-slate-500">0 speaking roles</span>
+              </div>
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th class="py-3 px-4">Character</th>
+                      <th class="py-3 px-3 text-right">Scenes</th>
+                      <th class="py-3 px-3 text-right">Lines</th>
+                      <th class="py-3 px-3 text-right">Words</th>
+                      <th class="py-3 px-4 text-right">Share</th>
+                    </tr>
+                  </thead>
+                  <tbody id="characters-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Location Breakdown -->
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold text-slate-900">Location Breakdown</h3>
+                <span id="table-loc-count" class="text-xs font-medium text-slate-500">0 unique locations</span>
+              </div>
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th class="py-3 px-4">Location</th>
+                      <th class="py-3 px-3 text-right">Scenes</th>
+                      <th class="py-3 px-3">Setting</th>
+                      <th class="py-3 px-4">Times of Day</th>
+                    </tr>
+                  </thead>
+                  <tbody id="locations-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Script Inspector -->
+        <div id="report-panel-inspector" class="hidden">
+          <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+            <div class="flex flex-wrap items-center gap-4">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500"></span> Error line</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-amber-500"></span> Warning line</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-indigo-500"></span> Suggestion line</span>
+            </div>
+            <span id="inspector-line-count" class="font-mono text-slate-500">0 lines</span>
+          </div>
+          <div id="inspector-code" class="code-scroll max-h-[640px] overflow-y-auto font-mono text-xs sm:text-[13px] leading-6 bg-white divide-y divide-slate-50"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works Section -->
+    <section id="how-it-works" class="py-16 sm:py-20 bg-white border-t border-slate-200/80 px-4 sm:px-6">
+      <div class="max-w-6xl mx-auto">
+        <div class="text-center max-w-2xl mx-auto mb-12">
+          <span class="text-xs font-bold uppercase tracking-widest text-indigo-600">Workflow</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tracking-tight">How It Works</h2>
+          <p class="text-slate-600 mt-2 text-sm sm:text-base">
+            Get a studio-grade diagnostic report on your Fountain screenplay in three quick steps.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="rounded-2xl border border-slate-200 p-6 bg-slate-50/40">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center mb-4 text-sm">1</div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2">Choose or Paste Your Script</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Drag and drop any <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">.fountain</code>, <code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">.spmd</code>, or plain text file, or paste raw Fountain markup directly into the editor.
+            </p>
+          </div>
+          <div class="rounded-2xl border border-slate-200 p-6 bg-slate-50/40">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center mb-4 text-sm">2</div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2">Instant Browser Analysis</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Our deterministic Fountain 1.1 parser checks syntax rules, scene structure, character continuity, and pacing metrics locally in milliseconds.
+            </p>
+          </div>
+          <div class="rounded-2xl border border-slate-200 p-6 bg-slate-50/40">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center mb-4 text-sm">3</div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2">Review &amp; Polish</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Jump directly to flagged lines in the Script Inspector, review cast and location breakdowns, or export a clean Markdown report for your next draft.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy Section -->
+    <section id="privacy" class="py-16 sm:py-20 bg-slate-50 border-t border-slate-200/80 px-4 sm:px-6">
+      <div class="max-w-6xl mx-auto">
+        <div class="text-center max-w-2xl mx-auto mb-12">
+          <span class="text-xs font-bold uppercase tracking-widest text-emerald-600">Privacy First</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tracking-tight">Your Script Stays Yours</h2>
+          <p class="text-slate-600 mt-2 text-sm sm:text-base">
+            Built for working screenwriters who care about intellectual property and confidentiality.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="rounded-2xl bg-white border border-slate-200 p-6 shadow-xs">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+              </svg>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2">No AI</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Every diagnostic is powered by transparent, rule-based JavaScript checks. Your writing is never sent to language models or used for training.
+            </p>
+          </div>
+
+          <div class="rounded-2xl bg-white border border-slate-200 p-6 shadow-xs">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                <line x1="8" y1="21" x2="16" y2="21"/>
+                <line x1="12" y1="17" x2="12" y2="21"/>
+              </svg>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2">No Uploads</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Files are read directly in your browser memory via the FileReader API. Nothing is ever transmitted over the network or stored on a server.
+            </p>
+          </div>
+
+          <div class="rounded-2xl bg-white border border-slate-200 p-6 shadow-xs">
+            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center mb-4">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-2">Complete Privacy</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              Close the tab and your screenplay is gone from memory. No accounts, no tracking cookies, and no third-party analytics on your script content.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-8 px-4 sm:px-6">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-slate-800">FountainHealth</span>
+        <span>|</span>
+        <span>Compatible with the open Fountain 1.1 plain-text screenplay specification.</span>
+      </div>
+      <div>
+        <span>100% client-side diagnostics. Zero server uploads.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. SAMPLE FOUNTAIN SCRIPT (Realistic, with deliberate subtle issues)
+    // =========================================================================
+    const SAMPLE_SCRIPT = `Title: THE LAST BARISTA
+Credit: Written by
+Author: Alex Mercer
+Draft date: October 2026
+Contact: alex@example.com
+
+INT. COFFEE SHOP - MORNING
+
+Sunlight spills across reclaimed oak tables. Steam hisses from a vintage brass espresso machine.
+
+SARAH (32), sharp-eyed and wearing a flour-dusted apron, wipes down the counter while watching the street outside. She checks the wall clock, adjusts a stack of ceramic mugs, straightens the tip jar, glances back at the rain-streaked window, and sighs as a delivery truck rumbles past without stopping, leaving her alone with the hum of the refrigerator and the quiet ticking of the register.
+
+DET. COLE (45), rumpled trench coat, pushes open the door. A brass bell chimes.
+
+DET. COLE
+(rubbing his hands)
+Tell me the dark roast is fresh.
+
+SARAH
+Brewed five minutes ago. You look like you slept in your car again.
+
+DET. COLE (V.O.)
+She wasn't wrong. Three nights on the harbor stakeout had turned my spine into gravel.
+
+EXT. ALLEYWAY BEHIND COFFEESHOP
+
+Rain hammers the dumpsters. We see a shadowy figure slip behind a rusted van.
+
+INT. COFFEE SHOP - DAY
+
+INT. COFFEESHOP - NIGHT
+
+The chairs are stacked upside down on the tables. A single pendant lamp glows over the register.
+
+SARA
+(whispering)
+I thought I locked the back door.
+
+DET. COLE (VO)
+Stay behind the counter.
+
+[[Check if Cole should already have his flashlight here
+
+BARISTA KID
+(nervously)
+Hey, did anyone order *extra oat milk for table four?
+
+SARAH
+Go home, kid. We're closed.
+
+DETECTIVE COLE
+
+He steps toward the swinging kitchen door, hand hovering near his jacket.
+
+FADE OUT.`;
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const appState = {
+      rawText: '',
+      filename: 'pasted-script.fountain',
+      analysis: null,
+      filterSeverity: 'all',
+      filterCategory: 'all',
+      activeReportTab: 'health',
+    };
+
+    // =========================================================================
+    // 3. HELPER UTILITIES
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 text-white',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function levenshtein(a, b) {
+      const m = a.length;
+      const n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + cost
+          );
+        }
+      }
+      return dp[m][n];
+    }
+
+    function countWords(text) {
+      const cleaned = text.trim();
+      if (!cleaned) return 0;
+      return cleaned.split(/\s+/).length;
+    }
+
+    // =========================================================================
+    // 4. FOUNTAIN 1.1 PARSER & HEALTH CHECK ENGINE
+    // =========================================================================
+    function analyzeFountain(rawText, filename) {
+      const normalized = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const lines = normalized.split('\n');
+      const issues = [];
+
+      const addIssue = ({ severity, category, title, line, explanation, snippet }) => {
+        issues.push({
+          id: `iss-${issues.length + 1}`,
+          severity, // 'error' | 'warning' | 'suggestion'
+          category, // 'Formatting' | 'Continuity' | 'Pacing'
+          title,
+          line, // 1-based line number
+          explanation,
+          snippet: snippet || (lines[line - 1] || '').trim(),
+        });
+      };
+
+      // --- A. Title Page Parsing ---
+      const metadata = {};
+      let bodyStartIndex = 0;
+      const titleKeyRegex = /^([A-Za-z][A-Za-z0-9 _-]*):(.*)$/;
+      let hasTitlePage = false;
+
+      if (lines.length > 0 && titleKeyRegex.test(lines[0])) {
+        hasTitlePage = true;
+        let currentKey = null;
+        let i = 0;
+        while (i < lines.length) {
+          const line = lines[i];
+          if (line.trim() === '') {
+            bodyStartIndex = i + 1;
+            break;
+          }
+          const match = line.match(titleKeyRegex);
+          if (match) {
+            currentKey = match[1].trim().toLowerCase();
+            metadata[currentKey] = match[2].trim();
+          } else if (currentKey && (/^\s{2,}|\t/.test(line))) {
+            metadata[currentKey] = (metadata[currentKey] ? metadata[currentKey] + ' ' : '') + line.trim();
+          } else {
+            bodyStartIndex = i;
+            break;
+          }
+          i++;
+        }
+        if (i === lines.length) bodyStartIndex = lines.length;
+      }
+
+      if (!hasTitlePage) {
+        addIssue({
+          severity: 'warning',
+          category: 'Formatting',
+          title: 'Missing Title Page Metadata',
+          line: 1,
+          explanation: 'No Fountain title page key-value block (such as Title: and Author:) was detected at the top of the script.',
+          snippet: lines[0] || '(empty first line)',
+        });
+      } else {
+        if (!metadata['title']) {
+          addIssue({
+            severity: 'warning',
+            category: 'Formatting',
+            title: 'Missing Title Metadata',
+            line: 1,
+            explanation: 'Your title page does not include a "Title:" field.',
+            snippet: lines[0],
+          });
+        }
+        if (!metadata['author'] && !metadata['authors']) {
+          addIssue({
+            severity: 'warning',
+            category: 'Formatting',
+            title: 'Missing Author Metadata',
+            line: 1,
+            explanation: 'Your title page does not include an "Author:" field.',
+            snippet: lines[0],
+          });
+        }
+      }
+
+      // --- B. Check Unclosed Boneyards (/* ... */) & Notes ([[ ... ]]) ---
+      let inBoneyard = false;
+      let boneyardStartLine = -1;
+      let inNote = false;
+      let noteStartLine = -1;
+
+      for (let i = bodyStartIndex; i < lines.length; i++) {
+        const l = lines[i];
+        let idx = 0;
+        while (idx < l.length) {
+          if (!inBoneyard && l.slice(idx, idx + 2) === '/*') {
+            inBoneyard = true;
+            boneyardStartLine = i + 1;
+            idx += 2;
+          } else if (inBoneyard && l.slice(idx, idx + 2) === '*/') {
+            inBoneyard = false;
+            boneyardStartLine = -1;
+            idx += 2;
+          } else if (!inBoneyard && !inNote && l.slice(idx, idx + 2) === '[[') {
+            inNote = true;
+            noteStartLine = i + 1;
+            idx += 2;
+          } else if (!inBoneyard && inNote && l.slice(idx, idx + 2) === ']]') {
+            inNote = false;
+            noteStartLine = -1;
+            idx += 2;
+          } else {
+            idx++;
+          }
+        }
+      }
+
+      if (inBoneyard) {
+        addIssue({
+          severity: 'error',
+          category: 'Formatting',
+          title: 'Unclosed Boneyard Comment',
+          line: boneyardStartLine,
+          explanation: 'A boneyard block opened with "/*" is never closed with "*/". This will hide the rest of the script in Fountain exporters.',
+          snippet: lines[boneyardStartLine - 1],
+        });
+      }
+      if (inNote) {
+        addIssue({
+          severity: 'error',
+          category: 'Formatting',
+          title: 'Unclosed Fountain Note',
+          line: noteStartLine,
+          explanation: 'A note opened with "[[" is never closed with "]]". Close the note so downstream parsers do not swallow following lines.',
+          snippet: lines[noteStartLine - 1],
+        });
+      }
+
+      // --- C. Line-by-Line Fountain Element Classification ---
+      const lineTypes = new Array(lines.length).fill('blank');
+      for (let i = 0; i < bodyStartIndex; i++) {
+        lineTypes[i] = lines[i].trim() ? 'titlepage' : 'blank';
+      }
+
+      const sceneHeadingRegex = /^(INT\.\/EXT\.|INT\/EXT\.?|I\/E\.?|INT\.|EXT\.|EST\.|INT|EXT)\s+/i;
+      const sceneHeadingStrictPrefix = /^(INT\.\/EXT\.|INT\/EXT|I\/E|INT\.|EXT\.|EST\.)\s+/i;
+      const transitionRegex = /^[A-Z0-9\s]+TO:$/;
+      const characterRegex = /^@?[A-Z0-9][A-Z0-9\s.'-]*(\s*\([^)]+\))*\s*\^?$/;
+
+      const scenes = [];
+      const characterMap = new Map(); // normalizedName -> { displayName, scenes: Set, blocks, words, extensions: Set, firstLine }
+      const locationMap = new Map(); // rawLocation -> { count, intExt: Set, times: Set, firstLine }
+      const extensionVariants = { vo: new Set(), os: new Set(), contd: new Set() };
+
+      let currentSceneIndex = -1;
+      let inDialogueBlock = false;
+      let currentCharacterKey = null;
+      let currentDialogueLines = 0;
+      let currentDialogueStartLine = -1;
+      let currentActionLines = [];
+      let currentActionStartLine = -1;
+      let totalActionWords = 0;
+      let totalDialogueWords = 0;
+      let totalParentheticals = 0;
+      let totalDialogueBlocks = 0;
+      let estimatedRenderedLines = 0;
+
+      const flushAction = () => {
+        if (currentActionLines.length === 0) return;
+        const combined = currentActionLines.join(' ').trim();
+        const chars = combined.length;
+        const wrappedLines = Math.ceil(chars / 62);
+        estimatedRenderedLines += wrappedLines + 1;
+        totalActionWords += countWords(combined);
+
+        if (wrappedLines > 4 || chars > 260) {
+          addIssue({
+            severity: 'warning',
+            category: 'Pacing',
+            title: 'Dense Action Block (Wall of Text)',
+            line: currentActionStartLine,
+            explanation: `This action paragraph is approximately ${wrappedLines} lines (${chars} characters). Breaking action blocks to 3-4 lines improves readability and pacing.`,
+            snippet: combined.slice(0, 140) + (combined.length > 140 ? '...' : ''),
+          });
+        }
+
+        // Check for "We see / We hear" or camera cues
+        const cameraMatch = combined.match(/\b(we see|we hear|camera pans|camera zooms|cut to close[- ]up|angle on)\b/i);
+        if (cameraMatch) {
+          addIssue({
+            severity: 'suggestion',
+            category: 'Pacing',
+            title: 'Camera Direction or "We See" Phrasing',
+            line: currentActionStartLine,
+            explanation: `Found "${cameraMatch[0]}" in action description. Spec scripts often read more smoothly when describing visuals directly without camera-lens phrasing.`,
+            snippet: combined.slice(0, 140) + (combined.length > 140 ? '...' : ''),
+          });
+        }
+
+        currentActionLines = [];
+        currentActionStartLine = -1;
+      };
+
+      const flushDialogue = () => {
+        if (inDialogueBlock && currentDialogueLines > 8) {
+          addIssue({
+            severity: 'suggestion',
+            category: 'Pacing',
+            title: 'Long Dialogue Monologue',
+            line: currentDialogueStartLine,
+            explanation: `This speech spans approximately ${currentDialogueLines} wrapped lines. Consider breaking it up with an action beat if it slows the scene.`,
+            snippet: lines[currentDialogueStartLine - 1] || '',
+          });
+        }
+        inDialogueBlock = false;
+        currentCharacterKey = null;
+        currentDialogueLines = 0;
+        currentDialogueStartLine = -1;
+      };
+
+      for (let i = bodyStartIndex; i < lines.length; i++) {
+        const raw = lines[i];
+        const trimmed = raw.trim();
+        const prevBlank = i === bodyStartIndex || lines[i - 1].trim() === '';
+        const nextLine = i + 1 < lines.length ? lines[i + 1].trim() : '';
+
+        // Blank line
+        if (trimmed === '') {
+          flushAction();
+          flushDialogue();
+          lineTypes[i] = 'blank';
+          continue;
+        }
+
+        // Page break
+        if (/^={3,}$/.test(trimmed)) {
+          flushAction();
+          flushDialogue();
+          lineTypes[i] = 'pagebreak';
+          continue;
+        }
+
+        // Section (#) or Synopsis (=)
+        if (/^#+/.test(trimmed)) {
+          flushAction();
+          flushDialogue();
+          lineTypes[i] = 'section';
+          continue;
+        }
+        if (/^=/.test(trimmed)) {
+          flushAction();
+          flushDialogue();
+          lineTypes[i] = 'synopsis';
+          continue;
+        }
+
+        // Pure Note line
+        if (/^\[\[.*\]\]$/.test(trimmed) || trimmed.startsWith('[[')) {
+          flushAction();
+          lineTypes[i] = 'note';
+          continue;
+        }
+
+        // Centered text > ... <
+        if (trimmed.startsWith('>') && trimmed.endsWith('<') && trimmed.length > 2) {
+          flushAction();
+          flushDialogue();
+          lineTypes[i] = 'centered';
+          estimatedRenderedLines += 2;
+          continue;
+        }
+
+        // Forced transition > or uppercase TO:
+        if ((trimmed.startsWith('>') && !trimmed.endsWith('<')) || (prevBlank && nextLine === '' && transitionRegex.test(trimmed))) {
+          flushAction();
+          flushDialogue();
+          lineTypes[i] = 'transition';
+          estimatedRenderedLines += 2;
+          continue;
+        }
+
+        // Malformed transition check (e.g. "FADE OUT" without colon or lowercase "cut to:")
+        if (prevBlank && nextLine === '' && /^(cut to|fade in|fade out|dissolve to|smash cut to|match cut to):?$/i.test(trimmed) && !trimmed.endsWith('.') && !transitionRegex.test(trimmed) && !trimmed.startsWith('>')) {
+          addIssue({
+            severity: 'suggestion',
+            category: 'Formatting',
+            title: 'Potential Malformed Transition',
+            line: i + 1,
+            explanation: 'In Fountain, standard transitions must be ALL CAPS ending in "TO:" (or forced with a leading ">").',
+            snippet: trimmed,
+          });
+        }
+
+        // Scene Heading (INT./EXT. or forced leading ".")
+        const isForcedHeading = trimmed.startsWith('.') && !trimmed.startsWith('..') && trimmed.length > 1;
+        const isStdHeading = prevBlank && sceneHeadingRegex.test(trimmed);
+
+        if (isForcedHeading || isStdHeading) {
+          flushAction();
+          flushDialogue();
+          lineTypes[i] = 'scene';
+          estimatedRenderedLines += 3;
+
+          // Back-to-back empty scene check
+          if (currentSceneIndex >= 0 && scenes[currentSceneIndex].contentCount === 0) {
+            addIssue({
+              severity: 'warning',
+              category: 'Pacing',
+              title: 'Empty Back-to-Back Scene Heading',
+              line: scenes[currentSceneIndex].line,
+              explanation: `Scene "${scenes[currentSceneIndex].raw}" has no action or dialogue before the next scene heading.`,
+              snippet: scenes[currentSceneIndex].raw,
+            });
+          }
+
+          const headingText = isForcedHeading ? trimmed.slice(1).trim() : trimmed;
+          // Check missing period after INT or EXT
+          if (isStdHeading && /^(INT|EXT)\s+/i.test(headingText)) {
+            addIssue({
+              severity: 'warning',
+              category: 'Formatting',
+              title: 'Scene Heading Missing Period After INT/EXT',
+              line: i + 1,
+              explanation: 'Standard Fountain scene headings use a period after INT. or EXT. (for example, "INT. COFFEE SHOP - DAY").',
+              snippet: trimmed,
+            });
+          }
+
+          // Parse INT/EXT, Location, Time of Day
+          let intExt = 'OTHER';
+          if (/^INT\.?\/EXT\.?|^I\/E/i.test(headingText)) intExt = 'INT/EXT';
+          else if (/^INT/i.test(headingText)) intExt = 'INT';
+          else if (/^EXT|^EST/i.test(headingText)) intExt = 'EXT';
+
+          const withoutPrefix = headingText.replace(/^(INT\.\/EXT\.|INT\/EXT\.?|I\/E\.?|INT\.?|EXT\.?|EST\.?)\s+/i, '');
+          const parts = withoutPrefix.split(/\s+-\s+/);
+          const locationName = (parts[0] || withoutPrefix).trim().toUpperCase();
+          const timeOfDay = parts.length > 1 ? parts[parts.length - 1].trim().toUpperCase() : '';
+
+          if (!timeOfDay) {
+            addIssue({
+              severity: 'warning',
+              category: 'Formatting',
+              title: 'Scene Heading Missing Time of Day',
+              line: i + 1,
+              explanation: 'This slugline does not specify a time of day (such as - DAY, - NIGHT, or - CONTINUOUS).',
+              snippet: trimmed,
+            });
+          }
+
+          scenes.push({
+            index: scenes.length + 1,
+            line: i + 1,
+            raw: headingText,
+            intExt,
+            location: locationName,
+            timeOfDay: timeOfDay || 'UNSPECIFIED',
+            contentCount: 0,
+          });
+          currentSceneIndex = scenes.length - 1;
+
+          if (locationName) {
+            if (!locationMap.has(locationName)) {
+              locationMap.set(locationName, {
+                name: locationName,
+                count: 0,
+                intExt: new Set(),
+                times: new Set(),
+                firstLine: i + 1,
+              });
+            }
+            const loc = locationMap.get(locationName);
+            loc.count++;
+            loc.intExt.add(intExt);
+            if (timeOfDay) loc.times.add(timeOfDay);
+          }
+          continue;
+        }
+
+        // Forced Action (!)
+        if (trimmed.startsWith('!')) {
+          flushDialogue();
+          lineTypes[i] = 'action';
+          if (currentSceneIndex >= 0) scenes[currentSceneIndex].contentCount++;
+          if (currentActionStartLine === -1) currentActionStartLine = i + 1;
+          currentActionLines.push(trimmed.slice(1).trim());
+          continue;
+        }
+
+        // Character Cue (preceded by blank line, uppercase, not a transition/scene)
+        const isForcedChar = trimmed.startsWith('@');
+        const isPotentialChar = prevBlank && (isForcedChar || (characterRegex.test(trimmed) && /[A-Z]/.test(trimmed)));
+
+        if (isPotentialChar && !inDialogueBlock) {
+          // Check if followed by a blank line (orphaned character cue!)
+          if (nextLine === '') {
+            // Avoid flagging short all-caps action like "BANG!" or "FADE OUT."
+            const looksLikeCue = isForcedChar || (/^[A-Z][A-Z\s.]{2,28}$/.test(trimmed) && !/[!?]$/.test(trimmed) && !/^FADE\s+(IN|OUT)\.?$/i.test(trimmed));
+            if (looksLikeCue) {
+              addIssue({
+                severity: 'error',
+                category: 'Formatting',
+                title: 'Character Cue Followed by Blank Line',
+                line: i + 1,
+                explanation: 'In Fountain, a character cue must be immediately followed by dialogue or a parenthetical with no blank line in between.',
+                snippet: trimmed,
+              });
+              lineTypes[i] = 'character';
+              continue;
+            }
+          } else {
+            flushAction();
+            lineTypes[i] = 'character';
+            inDialogueBlock = true;
+            totalDialogueBlocks++;
+            estimatedRenderedLines += 2;
+            if (currentSceneIndex >= 0) scenes[currentSceneIndex].contentCount++;
+
+            let charClean = isForcedChar ? trimmed.slice(1).trim() : trimmed;
+            charClean = charClean.replace(/\^$/, '').trim();
+
+            // Extract extensions like (V.O.), (VO), (O.S.), (CONT'D)
+            const extMatches = [...charClean.matchAll(/\(([^)]+)\)/g)].map(m => m[1].trim().toUpperCase());
+            extMatches.forEach(ext => {
+              if (ext === 'V.O.' || ext === 'VO') extensionVariants.vo.add(ext);
+              if (ext === 'O.S.' || ext === 'OS') extensionVariants.os.add(ext);
+              if (ext === "CONT'D" || ext === 'CONT' || ext === 'CONTD') extensionVariants.contd.add(ext);
+            });
+
+            const baseName = charClean.replace(/\s*\([^)]+\)/g, '').trim().toUpperCase();
+            currentCharacterKey = baseName;
+            currentDialogueStartLine = i + 1;
+            currentDialogueLines = 0;
+
+            if (!characterMap.has(baseName)) {
+              characterMap.set(baseName, {
+                name: baseName,
+                scenes: new Set(),
+                blocks: 0,
+                words: 0,
+                firstLine: i + 1,
+              });
+            }
+            const cObj = characterMap.get(baseName);
+            cObj.blocks++;
+            if (currentSceneIndex >= 0) cObj.scenes.add(currentSceneIndex);
+            continue;
+          }
+        }
+
+        // Inside Dialogue Block: Parenthetical or Dialogue
+        if (inDialogueBlock) {
+          if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+            lineTypes[i] = 'parenthetical';
+            totalParentheticals++;
+            estimatedRenderedLines += 1;
+            if (trimmed === '()') {
+              addIssue({
+                severity: 'warning',
+                category: 'Formatting',
+                title: 'Empty Parenthetical',
+                line: i + 1,
+                explanation: 'Found an empty "()" parenthetical inside dialogue.',
+                snippet: trimmed,
+              });
+            }
+          } else {
+            lineTypes[i] = 'dialogue';
+            const words = countWords(trimmed);
+            totalDialogueWords += words;
+            const wrapped = Math.max(1, Math.ceil(trimmed.length / 35));
+            currentDialogueLines += wrapped;
+            estimatedRenderedLines += wrapped;
+            if (currentCharacterKey && characterMap.has(currentCharacterKey)) {
+              characterMap.get(currentCharacterKey).words += words;
+            }
+          }
+          checkInlineEmphasis(trimmed, i + 1, addIssue);
+          continue;
+        }
+
+        // Orphan parenthetical outside dialogue
+        if (/^\([^)]*\)$/.test(trimmed)) {
+          addIssue({
+            severity: 'warning',
+            category: 'Formatting',
+            title: 'Orphan Parenthetical Outside Dialogue',
+            line: i + 1,
+            explanation: 'Parentheticals should appear inside a dialogue block directly under a character cue.',
+            snippet: trimmed,
+          });
+        }
+
+        // Default: Action line
+        lineTypes[i] = 'action';
+        if (currentSceneIndex >= 0) scenes[currentSceneIndex].contentCount++;
+        if (currentActionStartLine === -1) currentActionStartLine = i + 1;
+        currentActionLines.push(trimmed);
+        checkInlineEmphasis(trimmed, i + 1, addIssue);
+      }
+
+      flushAction();
+      flushDialogue();
+
+      // --- D. Continuity & Consistency Checks ---
+
+      // 1. Character name typos / duplicates (Levenshtein distance)
+      const charList = Array.from(characterMap.values());
+      const flaggedCharPairs = new Set();
+      for (let a = 0; a < charList.length; a++) {
+        for (let b = a + 1; b < charList.length; b++) {
+          const n1 = charList[a].name;
+          const n2 = charList[b].name;
+          const dist = levenshtein(n1, n2);
+          const isShortAbbrevMatch =
+            (n1.replace(/^DET\.\s*/, 'DETECTIVE ') === n2) ||
+            (n2.replace(/^DET\.\s*/, 'DETECTIVE ') === n1) ||
+            (n1.replace(/^DR\.\s*/, 'DOCTOR ') === n2) ||
+            (n2.replace(/^DR\.\s*/, 'DOCTOR ') === n1);
+
+          if (isShortAbbrevMatch || (dist === 1 && Math.min(n1.length, n2.length) >= 4)) {
+            const pairKey = [n1, n2].sort().join('|');
+            if (!flaggedCharPairs.has(pairKey)) {
+              flaggedCharPairs.add(pairKey);
+              addIssue({
+                severity: 'error',
+                category: 'Continuity',
+                title: `Possible Character Name Inconsistency: "${n1}" vs "${n2}"`,
+                line: charList[b].firstLine,
+                explanation: `Both "${n1}" (line ${charList[a].firstLine}) and "${n2}" (line ${charList[b].firstLine}) appear as speaking characters. Verify if this is a typo or inconsistent abbreviation.`,
+                snippet: `${n1} / ${n2}`,
+              });
+            }
+          }
+        }
+      }
+
+      // 2. Location inconsistencies (normalized spacing / fuzzy match)
+      const locList = Array.from(locationMap.values());
+      const flaggedLocPairs = new Set();
+      for (let a = 0; a < locList.length; a++) {
+        for (let b = a + 1; b < locList.length; b++) {
+          const l1 = locList[a].name;
+          const l2 = locList[b].name;
+          const norm1 = l1.replace(/[^A-Z0-9]/g, '');
+          const norm2 = l2.replace(/[^A-Z0-9]/g, '');
+          const dist = levenshtein(norm1, norm2);
+          if (norm1 === norm2 || (dist === 1 && Math.min(norm1.length, norm2.length) >= 5)) {
+            const pairKey = [l1, l2].sort().join('|');
+            if (!flaggedLocPairs.has(pairKey)) {
+              flaggedLocPairs.add(pairKey);
+              addIssue({
+                severity: 'warning',
+                category: 'Continuity',
+                title: `Inconsistent Location Name: "${l1}" vs "${l2}"`,
+                line: locList[b].firstLine,
+                explanation: `Location "${l1}" (line ${locList[a].firstLine}) and "${l2}" (line ${locList[b].firstLine}) look like the same set spelled differently.`,
+                snippet: `${l1} / ${l2}`,
+              });
+            }
+          }
+        }
+      }
+
+      // 3. Inconsistent character extensions (V.O. vs VO, O.S. vs OS, CONT'D vs CONT)
+      if (extensionVariants.vo.size > 1) {
+        addIssue({
+          severity: 'warning',
+          category: 'Continuity',
+          title: 'Inconsistent Voice-Over Extension Style',
+          line: 1,
+          explanation: `Your script mixes multiple voice-over formats: ${Array.from(extensionVariants.vo).map(v => `(${v})`).join(' and ')}. Standardize on "(V.O.)".`,
+          snippet: Array.from(extensionVariants.vo).map(v => `(${v})`).join(' vs '),
+        });
+      }
+      if (extensionVariants.os.size > 1) {
+        addIssue({
+          severity: 'warning',
+          category: 'Continuity',
+          title: 'Inconsistent Off-Screen Extension Style',
+          line: 1,
+          explanation: `Your script mixes multiple off-screen formats: ${Array.from(extensionVariants.os).map(v => `(${v})`).join(' and ')}. Standardize on "(O.S.)".`,
+          snippet: Array.from(extensionVariants.os).map(v => `(${v})`).join(' vs '),
+        });
+      }
+      if (extensionVariants.contd.size > 1) {
+        addIssue({
+          severity: 'warning',
+          category: 'Continuity',
+          title: 'Inconsistent Continuation Extension Style',
+          line: 1,
+          explanation: `Your script mixes continuation formats: ${Array.from(extensionVariants.contd).map(v => `(${v})`).join(' and ')}. Standardize on "(CONT'D)".`,
+          snippet: Array.from(extensionVariants.contd).map(v => `(${v})`).join(' vs '),
+        });
+      }
+
+      // 4. One-off speaking characters
+      const oneOffChars = charList.filter(c => c.blocks === 1 && !flaggedCharPairs.has(c.name));
+      if (oneOffChars.length > 0 && scenes.length >= 2) {
+        oneOffChars.slice(0, 3).forEach(c => {
+          addIssue({
+            severity: 'suggestion',
+            category: 'Continuity',
+            title: `One-Line Speaking Character: "${c.name}"`,
+            line: c.firstLine,
+            explanation: `"${c.name}" has only 1 dialogue block in the entire script. Confirm this is an intentional day-player role and not a typo.`,
+            snippet: c.name,
+          });
+        });
+      }
+
+      // 5. Heavy parenthetical usage
+      if (totalDialogueBlocks >= 4 && (totalParentheticals / totalDialogueBlocks) > 0.35) {
+        addIssue({
+          severity: 'suggestion',
+          category: 'Pacing',
+          title: 'Heavy Parenthetical Usage',
+          line: 1,
+          explanation: `${totalParentheticals} parentheticals across ${totalDialogueBlocks} dialogue blocks (${Math.round((totalParentheticals / totalDialogueBlocks) * 100)}%). Reserve parentheticals for essential delivery clarity.`,
+          snippet: `${totalParentheticals} parentheticals detected`,
+        });
+      }
+
+      // --- E. Score & Metrics Calculation ---
+      const errorCount = issues.filter(i => i.severity === 'error').length;
+      const warningCount = issues.filter(i => i.severity === 'warning').length;
+      const suggestionCount = issues.filter(i => i.severity === 'suggestion').length;
+
+      let score = 100 - (errorCount * 11) - (warningCount * 5) - (suggestionCount * 2);
+      score = Math.max(0, Math.min(100, Math.round(score)));
+
+      let statusLabel = 'Production Ready';
+      let statusTone = 'emerald';
+      if (score < 60) {
+        statusLabel = 'Draft Issues';
+        statusTone = 'rose';
+      } else if (score < 78) {
+        statusLabel = 'Needs Polish';
+        statusTone = 'amber';
+      } else if (score < 90) {
+        statusLabel = 'Looking Good';
+        statusTone = 'indigo';
+      }
+
+      const estPages = Math.max(1, Math.round((estimatedRenderedLines / 55) * 10) / 10);
+      const estRuntime = Math.max(1, Math.round(estPages));
+      const totalWords = totalActionWords + totalDialogueWords;
+      const actionPct = totalWords > 0 ? Math.round((totalActionWords / totalWords) * 100) : 50;
+      const dialoguePct = 100 - actionPct;
+
+      const intCount = scenes.filter(s => s.intExt === 'INT' || s.intExt === 'INT/EXT').length;
+      const extCount = scenes.filter(s => s.intExt === 'EXT').length;
+      const dayCount = scenes.filter(s => /DAY|MORNING|AFTERNOON|DAWN/.test(s.timeOfDay)).length;
+      const nightCount = scenes.filter(s => /NIGHT|EVENING|DUSK|MIDNIGHT/.test(s.timeOfDay)).length;
+
+      // Sort characters by word count desc
+      const sortedCharacters = charList
+        .map(c => ({
+          name: c.name,
+          scenes: c.scenes.size,
+          blocks: c.blocks,
+          words: c.words,
+          share: totalDialogueWords > 0 ? Math.round((c.words / totalDialogueWords) * 100) : 0,
+        }))
+        .sort((a, b) => b.words - a.words);
+
+      // Sort locations by scene count desc
+      const sortedLocations = locList
+        .map(l => ({
+          name: l.name,
+          count: l.count,
+          intExt: Array.from(l.intExt).join(', '),
+          times: Array.from(l.times).join(', ') || 'Unspecified',
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      // Map line numbers to highest severity for Script Inspector
+      const lineIssueMap = new Map();
+      const sevRank = { error: 3, warning: 2, suggestion: 1 };
+      issues.forEach(iss => {
+        if (!lineIssueMap.has(iss.line)) {
+          lineIssueMap.set(iss.line, { severity: iss.severity, items: [iss] });
+        } else {
+          const existing = lineIssueMap.get(iss.line);
+          existing.items.push(iss);
+          if (sevRank[iss.severity] > sevRank[existing.severity]) {
+            existing.severity = iss.severity;
+          }
+        }
+      });
+
+      return {
+        filename,
+        metadata,
+        lines,
+        lineTypes,
+        issues,
+        lineIssueMap,
+        score,
+        statusLabel,
+        statusTone,
+        metrics: {
+          estPages,
+          estRuntime,
+          totalWords,
+          totalScenes: scenes.length,
+          intCount,
+          extCount,
+          dayCount,
+          nightCount,
+          actionPct,
+          dialoguePct,
+          characterCount: sortedCharacters.length,
+          locationCount: sortedLocations.length,
+          errorCount,
+          warningCount,
+          suggestionCount,
+        },
+        characters: sortedCharacters,
+        locations: sortedLocations,
+      };
+    }
+
+    function checkInlineEmphasis(line, lineNum, addIssue) {
+      // Remove escaped stars/underscores
+      const cleaned = line.replace(/\\[*_]/g, '');
+      const starMatches = cleaned.match(/\*/g);
+      if (starMatches && starMatches.length % 2 !== 0) {
+        addIssue({
+          severity: 'warning',
+          category: 'Formatting',
+          title: 'Unclosed Inline Emphasis (*)',
+          line: lineNum,
+          explanation: 'Found an odd number of "*" characters on this line. Make sure italics (*text*) or bold (**text**) markers are properly closed.',
+          snippet: line,
+        });
+      }
+      const underMatches = cleaned.match(/_/g);
+      if (underMatches && underMatches.length % 2 !== 0) {
+        addIssue({
+          severity: 'warning',
+          category: 'Formatting',
+          title: 'Unclosed Inline Underline (_)',
+          line: lineNum,
+          explanation: 'Found an odd number of "_" characters on this line. Close underline formatting (_text_) or escape literal underscores.',
+          snippet: line,
+        });
+      }
+    }
+
+    // =========================================================================
+    // 5. RENDERING THE REPORT DASHBOARD
+    // =========================================================================
+    function renderReport(analysis) {
+      appState.analysis = analysis;
+      appState.filterSeverity = 'all';
+      appState.filterCategory = 'all';
+
+      // Show report, hide input card
+      document.getElementById('input-section').classList.add('hidden');
+      document.getElementById('report-section').classList.remove('hidden');
+
+      // Header & Score Ring
+      const title = analysis.metadata.title || analysis.filename.replace(/\.(fountain|spmd|txt)$/i, '');
+      const author = analysis.metadata.author || analysis.metadata.authors || 'Author not specified';
+      const draftDate = analysis.metadata['draft date'] ? ` | ${analysis.metadata['draft date']}` : '';
+
+      document.getElementById('report-title').textContent = title;
+      document.getElementById('report-meta').textContent = `By ${author}${draftDate}`;
+      document.getElementById('report-filename').textContent = analysis.filename;
+      document.getElementById('score-value').textContent = analysis.score;
+
+      const ring = document.getElementById('score-ring');
+      const circumference = 263.89;
+      const offset = circumference - (analysis.score / 100) * circumference;
+      const toneColors = {
+        emerald: { stroke: '#10b981', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        indigo: { stroke: '#6366f1', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+        amber: { stroke: '#f59e0b', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
+        rose: { stroke: '#f43f5e', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
+      };
+      const tone = toneColors[analysis.statusTone];
+      ring.setAttribute('stroke', tone.stroke);
+      // Reset then animate
+      ring.style.strokeDashoffset = circumference;
+      requestAnimationFrame(() => {
+        ring.style.strokeDashoffset = offset;
+      });
+
+      const badge = document.getElementById('score-badge');
+      badge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${tone.badge}`;
+      badge.textContent = analysis.statusLabel;
+
+      // Summary Metrics
+      const m = analysis.metrics;
+      document.getElementById('metric-pages').textContent = m.estPages;
+      document.getElementById('metric-runtime').textContent = m.estRuntime;
+      document.getElementById('metric-words').textContent = `${m.totalWords.toLocaleString()} total words`;
+      document.getElementById('metric-scenes').textContent = m.totalScenes;
+
+      const intExtTotal = Math.max(1, m.intCount + m.extCount);
+      document.getElementById('bar-int').style.width = `${Math.round((m.intCount / intExtTotal) * 100)}%`;
+      document.getElementById('bar-ext').style.width = `${Math.round((m.extCount / intExtTotal) * 100)}%`;
+      document.getElementById('label-int-ext').textContent = `INT ${m.intCount} / EXT ${m.extCount}`;
+      document.getElementById('label-day-night').textContent = `DAY ${m.dayCount} / NIGHT ${m.nightCount}`;
+
+      document.getElementById('metric-ratio').textContent = `${m.actionPct}% / ${m.dialoguePct}%`;
+      document.getElementById('bar-action').style.width = `${m.actionPct}%`;
+      document.getElementById('bar-dialogue').style.width = `${m.dialoguePct}%`;
+
+      document.getElementById('metric-characters').textContent = m.characterCount;
+      document.getElementById('metric-locations').textContent = m.locationCount;
+      document.getElementById('metric-issues-summary').textContent = `${analysis.issues.length} total findings`;
+
+      // Counts on filter pills
+      document.getElementById('tab-badge-issues').textContent = analysis.issues.length;
+      document.getElementById('count-sev-all').textContent = analysis.issues.length;
+      document.getElementById('count-sev-error').textContent = m.errorCount;
+      document.getElementById('count-sev-warning').textContent = m.warningCount;
+      document.getElementById('count-sev-suggestion').textContent = m.suggestionCount;
+
+      updateFilterPillStyles();
+      renderIssuesList();
+      renderEntitiesTables();
+      renderScriptInspector();
+      switchReportTab('health');
+
+      document.getElementById('report-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderIssuesList() {
+      const container = document.getElementById('issues-list');
+      const issues = appState.analysis.issues.filter(iss => {
+        const matchSev = appState.filterSeverity === 'all' || iss.severity === appState.filterSeverity;
+        const matchCat = appState.filterCategory === 'all' || iss.category === appState.filterCategory;
+        return matchSev && matchCat;
+      });
+
+      if (issues.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-xl border border-dashed border-slate-200 p-10 text-center">
+            <div class="w-12 h-12 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <p class="text-base font-bold text-slate-900">No issues match this filter</p>
+            <p class="text-sm text-slate-500 mt-1">Your screenplay looks clean in this category.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const sevStyles = {
+        error: {
+          badge: 'bg-rose-50 text-rose-700 border-rose-200',
+          border: 'border-l-rose-500',
+          label: 'Error',
+        },
+        warning: {
+          badge: 'bg-amber-50 text-amber-700 border-amber-200',
+          border: 'border-l-amber-500',
+          label: 'Warning',
+        },
+        suggestion: {
+          badge: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+          border: 'border-l-indigo-500',
+          label: 'Suggestion',
+        },
+      };
+
+      container.innerHTML = issues.map(iss => {
+        const s = sevStyles[iss.severity];
+        return `
+          <div class="rounded-xl border border-slate-200 border-l-4 ${s.border} bg-white p-4 sm:p-5 hover:shadow-xs transition-shadow">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide border ${s.badge}">${s.label}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">${escapeHtml(iss.category)}</span>
+                  <span class="text-xs font-mono text-slate-400">Line ${iss.line}</span>
+                </div>
+                <h4 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(iss.title)}</h4>
+                <p class="text-sm text-slate-600 leading-relaxed">${escapeHtml(iss.explanation)}</p>
+                ${iss.snippet ? `
+                  <div class="mt-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200/80 font-mono text-xs text-slate-700 overflow-x-auto">
+                    ${escapeHtml(iss.snippet)}
+                  </div>
+                ` : ''}
+              </div>
+              <button type="button" onclick="jumpToScriptLine(${iss.line})" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/70 transition-colors cursor-pointer self-start">
+                <span>View in Script</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderEntitiesTables() {
+      const chars = appState.analysis.characters;
+      const locs = appState.analysis.locations;
+
+      document.getElementById('table-char-count').textContent = `${chars.length} speaking roles`;
+      document.getElementById('table-loc-count').textContent = `${locs.length} unique locations`;
+
+      const charTbody = document.getElementById('characters-tbody');
+      if (chars.length === 0) {
+        charTbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400 text-sm">No speaking characters detected.</td></tr>`;
+      } else {
+        charTbody.innerHTML = chars.map(c => `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-2.5 px-4 font-semibold text-slate-900 font-mono text-xs">${escapeHtml(c.name)}</td>
+            <td class="py-2.5 px-3 text-right text-slate-600">${c.scenes}</td>
+            <td class="py-2.5 px-3 text-right text-slate-600">${c.blocks}</td>
+            <td class="py-2.5 px-3 text-right text-slate-600">${c.words}</td>
+            <td class="py-2.5 px-4 text-right">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">${c.share}%</span>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      const locTbody = document.getElementById('locations-tbody');
+      if (locs.length === 0) {
+        locTbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400 text-sm">No scene headings detected.</td></tr>`;
+      } else {
+        locTbody.innerHTML = locs.map(l => `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-2.5 px-4 font-semibold text-slate-900 font-mono text-xs">${escapeHtml(l.name)}</td>
+            <td class="py-2.5 px-3 text-right text-slate-600">${l.count}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml(l.intExt)}</td>
+            <td class="py-2.5 px-4 text-xs text-slate-600">${escapeHtml(l.times)}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function renderScriptInspector() {
+      const container = document.getElementById('inspector-code');
+      const { lines, lineTypes, lineIssueMap } = appState.analysis;
+      document.getElementById('inspector-line-count').textContent = `${lines.length} lines`;
+
+      const typeClass = {
+        scene: 'font-bold text-slate-900',
+        character: 'font-semibold text-indigo-700',
+        parenthetical: 'italic text-slate-500',
+        dialogue: 'text-slate-800',
+        transition: 'font-semibold text-slate-700',
+        note: 'text-emerald-700 bg-emerald-50/50',
+        titlepage: 'text-slate-600',
+        section: 'font-bold text-indigo-600',
+        synopsis: 'italic text-slate-400',
+        action: 'text-slate-700',
+        blank: '',
+      };
+
+      const sevBg = {
+        error: 'bg-rose-50/80 border-l-4 border-l-rose-500',
+        warning: 'bg-amber-50/70 border-l-4 border-l-amber-500',
+        suggestion: 'bg-indigo-50/60 border-l-4 border-l-indigo-500',
+      };
+
+      container.innerHTML = lines.map((line, idx) => {
+        const lineNum = idx + 1;
+        const issueEntry = lineIssueMap.get(lineNum);
+        const rowHighlight = issueEntry ? sevBg[issueEntry.severity] : 'border-l-4 border-l-transparent';
+        const syntaxColor = typeClass[lineTypes[idx]] || 'text-slate-700';
+        const tooltip = issueEntry ? issueEntry.items.map(i => `[${i.severity.toUpperCase()}] ${i.title}`).join(' | ') : '';
+
+        return `
+          <div id="script-line-${lineNum}" class="flex items-start px-3 py-0.5 hover:bg-slate-50 ${rowHighlight}" ${tooltip ? `title="${escapeHtml(tooltip)}"` : ''}>
+            <span class="w-10 sm:w-12 shrink-0 select-none text-right pr-3 text-slate-400 text-[11px] pt-0.5">${lineNum}</span>
+            <span class="whitespace-pre-wrap break-words flex-1 ${syntaxColor}">${line === '' ? '&nbsp;' : escapeHtml(line)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function jumpToScriptLine(lineNum) {
+      switchReportTab('inspector');
+      const el = document.getElementById(`script-line-${lineNum}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.remove('line-flash');
+        void el.offsetWidth;
+        el.classList.add('line-flash');
+      }
+    }
+
+    // =========================================================================
+    // 6. EXPORT MARKDOWN REPORT
+    // =========================================================================
+    function exportMarkdownReport() {
+      const a = appState.analysis;
+      if (!a) return;
+      const title = a.metadata.title || a.filename;
+      const lines = [
+        `# Fountain Script Health Report: ${title}`,
+        ``,
+        `- **File:** ${a.filename}`,
+        `- **Health Score:** ${a.score}/100 (${a.statusLabel})`,
+        `- **Est. Pages / Runtime:** ${a.metrics.estPages} pages (~${a.metrics.estRuntime} min)`,
+        `- **Scenes:** ${a.metrics.totalScenes} (INT: ${a.metrics.intCount}, EXT: ${a.metrics.extCount})`,
+        `- **Action / Dialogue Ratio:** ${a.metrics.actionPct}% / ${a.metrics.dialoguePct}%`,
+        `- **Speaking Characters:** ${a.metrics.characterCount}`,
+        `- **Unique Locations:** ${a.metrics.locationCount}`,
+        ``,
+        `## Findings (${a.issues.length})`,
+        ``,
+      ];
+
+      if (a.issues.length === 0) {
+        lines.push('No issues detected. Great job!');
+      } else {
+        a.issues.forEach(iss => {
+          lines.push(`- **[${iss.severity.toUpperCase()}] [${iss.category}] Line ${iss.line}: ${iss.title}**`);
+          lines.push(`  - ${iss.explanation}`);
+        });
+      }
+
+      const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-health-report.md`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast('Markdown report exported.', 'success');
+    }
+
+    // =========================================================================
+    // 7. UI EVENT WIRING
+    // =========================================================================
+    function switchInputTab(mode) {
+      const upBtn = document.getElementById('tab-upload-btn');
+      const pasteBtn = document.getElementById('tab-paste-btn');
+      const upPanel = document.getElementById('panel-upload');
+      const pastePanel = document.getElementById('panel-paste');
+
+      const activeCls = 'px-4 py-2.5 text-sm font-semibold rounded-t-xl border-t border-l border-r border-slate-200 bg-white text-slate-900 -mb-px flex items-center gap-2 cursor-pointer';
+      const inactiveCls = 'px-4 py-2.5 text-sm font-semibold rounded-t-xl border border-transparent text-slate-500 hover:text-slate-800 -mb-px flex items-center gap-2 cursor-pointer';
+
+      if (mode === 'upload') {
+        upBtn.className = activeCls;
+        pasteBtn.className = inactiveCls;
+        upPanel.classList.remove('hidden');
+        pastePanel.classList.add('hidden');
+      } else {
+        pasteBtn.className = activeCls;
+        upBtn.className = inactiveCls;
+        pastePanel.classList.remove('hidden');
+        upPanel.classList.add('hidden');
+      }
+    }
+
+    function switchReportTab(tabName) {
+      appState.activeReportTab = tabName;
+      document.querySelectorAll('.report-tab-btn').forEach(btn => {
+        const isActive = btn.dataset.reportTab === tabName;
+        btn.className = isActive
+          ? 'report-tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border-t border-l border-r border-slate-200 bg-white text-slate-900 -mb-px flex items-center gap-2 whitespace-nowrap cursor-pointer'
+          : 'report-tab-btn px-4 py-2.5 text-sm font-semibold rounded-t-xl border border-transparent text-slate-500 hover:text-slate-800 -mb-px flex items-center gap-2 whitespace-nowrap cursor-pointer';
+      });
+      document.getElementById('report-panel-health').classList.toggle('hidden', tabName !== 'health');
+      document.getElementById('report-panel-entities').classList.toggle('hidden', tabName !== 'entities');
+      document.getElementById('report-panel-inspector').classList.toggle('hidden', tabName !== 'inspector');
+    }
+
+    function updateFilterPillStyles() {
+      document.querySelectorAll('.sev-pill').forEach(btn => {
+        const active = btn.dataset.filterSev === appState.filterSeverity;
+        btn.className = active
+          ? 'sev-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer'
+          : 'sev-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+      });
+      document.querySelectorAll('.cat-pill').forEach(btn => {
+        const active = btn.dataset.filterCat === appState.filterCategory;
+        btn.className = active
+          ? 'cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer'
+          : 'cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+      });
+    }
+
+    function runAnalysis(text, filename) {
+      if (!text || !text.trim()) {
+        showToast('Please provide Fountain text or upload a file first.', 'error');
+        return;
+      }
+      appState.rawText = text;
+      appState.filename = filename;
+      const result = analyzeFountain(text, filename);
+      renderReport(result);
+    }
+
+    function handleFileObject(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        runAnalysis(e.target.result, file.name);
+        showToast(`Analyzed "${file.name}"`, 'success');
+      };
+      reader.onerror = () => {
+        showToast('Could not read file. Please try again.', 'error');
+      };
+      reader.readAsText(file);
+    }
+
+    // Event Listeners
+    document.getElementById('tab-upload-btn').addEventListener('click', () => switchInputTab('upload'));
+    document.getElementById('tab-paste-btn').addEventListener('click', () => switchInputTab('paste'));
+
+    const fileInput = document.getElementById('file-input');
+    const dropzone = document.getElementById('dropzone');
+
+    document.getElementById('choose-file-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        handleFileObject(e.target.files[0]);
+        fileInput.value = '';
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('border-indigo-500', 'bg-indigo-50/50');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+      });
+    });
+    dropzone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer.files;
+      if (files.length > 0) handleFileObject(files[0]);
+    });
+
+    // Sample Script Buttons
+    const loadSample = () => {
+      document.getElementById('fountain-textarea').value = SAMPLE_SCRIPT;
+      updatePasteLineCount();
+      runAnalysis(SAMPLE_SCRIPT, 'the-last-barista.fountain');
+      showToast('Loaded sample Fountain script.', 'success');
+    };
+    document.getElementById('nav-sample-btn').addEventListener('click', loadSample);
+    document.getElementById('dropzone-sample-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      loadSample();
+    });
+    document.getElementById('paste-sample-btn').addEventListener('click', () => {
+      document.getElementById('fountain-textarea').value = SAMPLE_SCRIPT;
+      updatePasteLineCount();
+    });
+
+    // Paste Textarea Controls
+    const textarea = document.getElementById('fountain-textarea');
+    function updatePasteLineCount() {
+      const val = textarea.value;
+      const count = val ? val.split('\n').length : 0;
+      document.getElementById('paste-char-count').textContent = `${count} lines`;
+    }
+    textarea.addEventListener('input', updatePasteLineCount);
+    document.getElementById('clear-paste-btn').addEventListener('click', () => {
+      textarea.value = '';
+      updatePasteLineCount();
+    });
+    document.getElementById('run-paste-btn').addEventListener('click', () => {
+      runAnalysis(textarea.value, appState.filename || 'pasted-script.fountain');
+    });
+
+    // Report Navigation & Actions
+    document.querySelectorAll('.report-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchReportTab(btn.dataset.reportTab));
+    });
+    document.querySelectorAll('.sev-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.filterSeverity = btn.dataset.filterSev;
+        updateFilterPillStyles();
+        renderIssuesList();
+      });
+    });
+    document.querySelectorAll('.cat-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        appState.filterCategory = btn.dataset.filterCat;
+        updateFilterPillStyles();
+        renderIssuesList();
+      });
+    });
+
+    document.getElementById('export-md-btn').addEventListener('click', exportMarkdownReport);
+    document.getElementById('edit-rerun-btn').addEventListener('click', () => {
+      textarea.value = appState.rawText;
+      updatePasteLineCount();
+      document.getElementById('report-section').classList.add('hidden');
+      document.getElementById('input-section').classList.remove('hidden');
+      switchInputTab('paste');
+      document.getElementById('checker').scrollIntoView({ behavior: 'smooth' });
+    });
+    document.getElementById('check-another-btn').addEventListener('click', () => {
+      document.getElementById('report-section').classList.add('hidden');
+      document.getElementById('input-section').classList.remove('hidden');
+      switchInputTab('upload');
+      document.getElementById('checker').scrollIntoView({ behavior: 'smooth' });
+    });
+  </script>
+</body>
+</html>
